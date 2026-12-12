@@ -26,7 +26,7 @@ on:
       - scripts/**
       - .github/workflows/release.yaml
   schedule:
-    - cron: "23 5 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
