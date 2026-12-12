@@ -13,10 +13,10 @@ spec:
       {{- include "business-central.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-    {{- with .Values.podAnnotations }}
+      {{- with .Values.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
-    {{- end }}
+      {{- end }}
       labels:
         {{- include "business-central.selectorLabels" . | nindent 8 }}
         {{- with .Values.podSelectorLabels }}
@@ -30,14 +30,20 @@ spec:
       serviceAccountName: {{ include "business-central.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.terminationGracePeriodSeconds) }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           command:  # override to support containerd as well as docker
-          - powershell
-          - C:\Run\start.ps1
+            - powershell
+            - C:\Run\start.ps1
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: ssh
@@ -65,46 +71,49 @@ spec:
               containerPort: 8080
               protocol: TCP
           volumeMounts:
-          {{- if .Values.customScripts }}
-          - name: myscripts
-            mountPath: C:/Run/my
-          {{- end }}
-          {{- if .Values.passwordKeySecretName }}
-          - name: password-key
-            mountPath: C:/Run/my/key
-          {{- end }}
-          {{- range .Values.volumes }}
-          - name: {{ .name }}
-            mountPath: {{ .mountPath }}
-          {{- end }}
+            {{- if .Values.customScripts }}
+            - name: myscripts
+              mountPath: C:/Run/my
+            {{- end }}
+            {{- if .Values.passwordKeySecretName }}
+            - name: password-key
+              mountPath: C:/Run/my/key
+            {{- end }}
+            {{- range .Values.volumes }}
+            - name: {{ .name }}
+              mountPath: {{ .mountPath }}
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           livenessProbe:
             exec:
               command:
-              - powershell
-              - C:\Run\CheckHealth.ps1
-            periodSeconds: 5
-            failureThreshold: 5
+                - powershell
+                - C:\Run\CheckHealth.ps1
+            {{- with .Values.livenessProbe }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           readinessProbe:
             exec:
               command:
-              - powershell
-              - C:\Run\CheckHealth.ps1
-            periodSeconds: 5
-            failureThreshold: 5
+                - powershell
+                - C:\Run\CheckHealth.ps1
+            {{- with .Values.readinessProbe }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           startupProbe:
             exec:
               command:
-              - powershell
-              - C:\Run\CheckHealth.ps1
-            timeoutSeconds: 2
-            initialDelaySeconds: 30
-            # wait up to 600s for startup
-            periodSeconds: 10
-            failureThreshold: 60
+                - powershell
+                - C:\Run\CheckHealth.ps1
+            {{- with .Values.startupProbe }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           env:
             {{- if .Values.image.artifactUrl }}
             - name: ArtifactUrl
-              value: "{{ .Values.image.artifactUrl }}"
+              value: {{ .Values.image.artifactUrl | quote }}
             {{- end }}
             {{- if .Values.passwordKeySecretName }}
             - name: passwordKeyFile
@@ -112,13 +121,13 @@ spec:
             {{- end }}
             {{- if .Values.database.custom }}
             - name: databaseServer
-              value: "{{ .Values.database.server }}"
+              value: {{ .Values.database.server | quote }}
             - name: databaseInstance
-              value: "{{ .Values.database.instance }}"
+              value: {{ .Values.database.instance | quote }}
             - name: databaseName
-              value: "{{ .Values.database.name }}"
+              value: {{ .Values.database.name | quote }}
             - name: databaseUserName
-              value: "{{ .Values.database.username }}"
+              value: {{ .Values.database.username | quote }}
             {{- if .Values.database.securePassword }}
             - name: databaseSecurepassword
               valueFrom:
@@ -150,43 +159,52 @@ spec:
             - name: {{ $name }}
               value: {{ $value | quote }}
             {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:
-      {{- if .Values.passwordKeySecretName }}
-      - name: password-key
-        secret:
-          secretName: {{ .Values.passwordKeySecretName }}
-      {{- end }}
-      {{- if .Values.customScripts }}
-      - name: myscripts
-        configMap:
-          name: {{ include "business-central.fullname" . }}
-      {{- end }}
-      {{- range .Values.volumes }}
-      - name: {{ .name }}
-        {{- if .secret }}
-        secret: 
-          secretName: {{ .secret }}
-          items: 
-            - key: {{ .secretKey }}
-              path: {{ .secretFileName }}
-        {{- else }}
-        persistentVolumeClaim:
-          {{- if .existingClaim }}
-          claimName: {{ .existingClaim }}
+        {{- if .Values.passwordKeySecretName }}
+        - name: password-key
+          secret:
+            secretName: {{ .Values.passwordKeySecretName }}
+        {{- end }}
+        {{- if .Values.customScripts }}
+        - name: myscripts
+          configMap:
+            name: {{ include "business-central.fullname" . }}
+        {{- end }}
+        {{- range .Values.volumes }}
+        - name: {{ .name }}
+          {{- if .secret }}
+          secret:
+            secretName: {{ .secret }}
+            items:
+              - key: {{ .secretKey }}
+                path: {{ .secretFileName }}
           {{- else }}
-          claimName: {{ include "business-central.fullname" $ }}-{{ .name }}
+          persistentVolumeClaim:
+            {{- if .existingClaim }}
+            claimName: {{ .existingClaim }}
+            {{- else }}
+            claimName: {{ include "business-central.fullname" $ }}-{{ .name }}
+            {{- end }}
           {{- end }}
         {{- end }}
-      {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       {{- with .Values.dns.dnsPolicy }}
-      dnsPolicy:
-        {{- toYaml . | nindent 8 }}
+      dnsPolicy: {{ . }}
       {{- end }}
       {{- with .Values.dns.dnsConfig }}
       dnsConfig:
@@ -198,5 +216,9 @@ spec:
       {{- end }}
       {{- with .Values.tolerations }}
       tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}

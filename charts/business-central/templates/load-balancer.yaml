@@ -9,9 +9,10 @@ metadata:
 spec:
   type: LoadBalancer
   ports:
-  - name: ssh
-    port: {{ .Values.service.ports.ssh }}
-    targetPort: ssh
+    - name: ssh
+      port: {{ .Values.service.ports.ssh }}
+      targetPort: ssh
+      protocol: TCP
   selector:
     {{- include "business-central.selectorLabels" . | nindent 4 }}
 {{- end }}

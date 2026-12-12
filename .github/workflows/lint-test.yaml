@@ -1,28 +1,133 @@
 name: Lint and Test Charts
 
-on: pull_request
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  lint-test:
+  lint:
+    name: chart-testing (lint)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
-
-      - name: Fetch history
-        run: git fetch --prune --unshallow
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Helm
-        uses: azure/setup-helm@v1
+        uses: azure/setup-helm@v5
         with:
-          version: v3.4.0
+          version: v3.22.2
 
-      - uses: actions/setup-python@v2
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
-          python-version: 3.7
-      
+          python-version: "3.x"
+
       - name: Set up chart-testing
-        uses: helm/chart-testing-action@v2.0.1
+        uses: helm/chart-testing-action@v2.9.0
 
       - name: Run chart-testing (lint)
-        run: ct lint
+        run: ct lint --config ct.yaml
+
+  template:
+    name: Render (Helm ${{ matrix.helm }}, Kubernetes ${{ matrix.kubernetes }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        helm: [v3.22.2, v4.3.3]
+        kubernetes: ["1.25.0", "1.34.0"]
+    env:
+      KUBECONFORM_VERSION: v0.8.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: ${{ matrix.helm }}
+
+      - name: Set up kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" kubeconform
+
+      - name: Lint and validate the rendered manifests
+        run: |
+          set -euo pipefail
+          for chart in charts/*/; do
+            helm lint --strict "$chart"
+            for values in "$chart"ci/*-values.yaml; do
+              echo "::group::$chart with $values"
+              helm lint --strict "$chart" --values "$values"
+              helm template my-release "$chart" --values "$values" --kube-version "${{ matrix.kubernetes }}" \
+                | "$RUNNER_TEMP/kubeconform" -strict -summary -kubernetes-version "${{ matrix.kubernetes }}"
+              echo "::endgroup::"
+            done
+          done
+
+      - name: Values which violate the schema are rejected
+        run: |
+          set -euo pipefail
+          for chart in charts/*/; do
+            if helm template my-release "$chart" --set service.ports.web=abc > /dev/null 2>&1; then
+              echo "::error::Invalid values were not rejected by values.schema.json of $chart"
+              exit 1
+            fi
+          done
+
+  updater:
+    name: Business Central updater (dry run)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Dry run
+        run: python3 scripts/update_bc_version.py --dry-run
+
+  release-dry-run:
+    name: Release (dry run with a throwaway signing key)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v3.22.2
+
+      - name: Package, sign and verify without publishing
+        env:
+          DRY_RUN: "true"
+          GPG_PASSPHRASE: throwaway-passphrase
+          PAGES_DIR: ${{ runner.temp }}/gh-pages
+        run: |
+          set -euo pipefail
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+          git init --quiet "$PAGES_DIR"
+
+          # a key like the real one (see docs/RELEASING.md), only valid for this job
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --quick-generate-key "ci-throwaway <ci@example.invalid>" rsa4096 sign never
+          gpg --armor --export > pgp-public-key.asc
+          GPG_PRIVATE_KEY="$(gpg --batch --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --armor --export-secret-keys)"
+          export GPG_PRIVATE_KEY
+          unset GNUPGHOME
+
+          bash scripts/release.sh
+          ls -l "$PAGES_DIR/helm"
+          test -f "$PAGES_DIR/helm/index.yaml"
+          ls "$PAGES_DIR"/helm/*.tgz.prov
+
+          # a second run must not release anything again
+          bash scripts/release.sh | tee second-run.log
+          grep -q "Released: nothing" second-run.log

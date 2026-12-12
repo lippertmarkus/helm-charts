@@ -2,21 +2,49 @@ apiVersion: v2
 name: business-central
 description: An unofficial Helm chart for Microsoft Dynamics 365 Business Central on Kubernetes
 type: application
-version: 2.2.14
-kubeVersion: ">= 1.18.0"
-appVersion: 20.0.37253.40399
+version: 3.0.0
+kubeVersion: ">=1.19.0-0"
+appVersion: 29.2.59433.0
 keywords:
   - Microsoft
   - Dynamics 365
   - Business Central
   - ERP
-home: https://dynamics.microsoft.com/en-us/business-central/
+  - Windows
+home: https://github.com/scholtz/bc-helm-charts
 sources:
-  - https://github.com/microsoft/nav-docker/
-  - https://github.com/microsoft/ALAppExtensions
-  - https://github.com/lippertmarkus/helm-charts/blob/master/charts/business-central
+  - https://github.com/scholtz/bc-helm-charts/tree/master/charts/business-central
+  - https://github.com/microsoft/nav-docker
+  - https://github.com/microsoft/BCApps
 maintainers:
-  - name: lippertmarkus
-    email: markus9656@gmail.com
-    url: https://lippertmarkus.com/
-icon: https://github.com/lippertmarkus/helm-charts/raw/master/charts/business-central/logo.png
+  - name: scholtz
+    url: https://github.com/scholtz
+icon: https://raw.githubusercontent.com/scholtz/bc-helm-charts/master/charts/business-central/logo.png
+annotations:
+  artifacthub.io/signKey: |
+    fingerprint: 4C4A1B8DCB3D85C82536DC34C102545A90A35964
+    url: https://scholtz.github.io/bc-helm-charts/helm/pgp-public-key.asc
+  artifacthub.io/links: |
+    - name: Chart source
+      url: https://github.com/scholtz/bc-helm-charts/tree/master/charts/business-central
+    - name: Issues
+      url: https://github.com/scholtz/bc-helm-charts/issues
+    - name: Business Central
+      url: https://dynamics.microsoft.com/en-us/business-central/overview/
+    - name: Business Central container images
+      url: https://github.com/microsoft/nav-docker
+  artifacthub.io/changes: |
+    - kind: changed
+      description: Chart is now published from https://scholtz.github.io/bc-helm-charts/helm/
+    - kind: changed
+      description: Default Business Central version updated to 29.2.59433.0 (on-premises artifacts)
+    - kind: changed
+      description: Default image tag is now the maintained ltsc2019 tag of the generic image
+    - kind: added
+      description: values.schema.json, signed chart packages and Artifact Hub metadata
+    - kind: added
+      description: Optional service account, configurable probes, extra env, volumes, labels and service options
+    - kind: fixed
+      description: The publish job pods are no longer selected by the Business Central service
+    - kind: fixed
+      description: The generated admin password is kept across upgrades

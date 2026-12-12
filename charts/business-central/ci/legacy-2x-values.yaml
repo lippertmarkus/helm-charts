@@ -1,0 +1,63 @@
+# A values file in the format used with chart version 2.x. It has to keep working.
+volumes:
+  - name: db
+    storageClassName: managed-csi-premium
+    accessModes:
+      - ReadWriteOnce
+    storageRequest: 12Gi
+    mountPath: 'C:\DatabasesVol'
+  - name: share
+    mountPath: 'C:\azurefileshare'
+    existingClaim: azurefileshare
+  - name: license
+    mountPath: 'C:\license'
+    secret: mylicenses
+    secretKey: mylic-bc
+    secretFileName: mylic.bclicense
+image:
+  repository: myregistry.example.com/bc/my-bc
+  tag: onprem-19.5.36567.36700-de
+  artifactUrl: ""
+imagePullSecrets:
+  - name: regcred
+podSelectorLabels:
+  example.com/owner: someone
+env:
+  Accept_eula: "Y"
+  Accept_outdated: "Y"
+  auth: navuserpassword
+  customNavSettings: PublicODataBaseUrl=https://bc.example.com/mytestrest/odata,PublicSOAPBaseUrl=https://bc.example.com/mytestsoap/ws,PublicWebBaseUrl=https://bc.example.com/mytest
+  enableApiServices: "Y"
+  enablePerformanceCounter: "true"
+  publicdnsname: bc.example.com
+  username: someone
+  UseSSL: "Y"
+  webserverinstance: mytest
+ingress:
+  - name: web
+    annotations:
+      nginx.ingress.kubernetes.io/backend-protocol: HTTPS
+    hosts:
+      - host: bc.example.com
+        path: /mytest
+        servicePort: webtls
+    tls:
+      - hosts:
+          - bc.example.com
+  - name: apis
+    annotations:
+      nginx.ingress.kubernetes.io/backend-protocol: HTTPS
+      nginx.ingress.kubernetes.io/rewrite-target: /BC/$2
+    hosts:
+      - host: bc.example.com
+        path: /mytestdev(/|$)(.*)
+        servicePort: dev
+      - host: bc.example.com
+        path: /mytestrest(/|$)(.*)
+        servicePort: odata
+      - host: bc.example.com
+        path: /mytestsoap(/|$)(.*)
+        servicePort: soap
+    tls:
+      - hosts:
+          - bc.example.com

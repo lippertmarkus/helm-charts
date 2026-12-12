@@ -1,23 +1,85 @@
 name: Release Charts
 
+# Packages and signs every chart version which is not released yet and publishes it to the
+# Helm repository hosted on GitHub Pages (branch gh-pages, folder helm/):
+#
+#   helm repo add bc-helm-charts https://scholtz.github.io/bc-helm-charts/helm/
+#
+# See docs/RELEASING.md for the required one-time setup.
+
 on:
   push:
     branches:
       - master
+    paths:
+      - charts/**
+      - README.md
+      - pgp-public-key.asc
+      - scripts/release.sh
+      - .github/workflows/release.yaml
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-charts
+  cancel-in-progress: false
+
+env:
+  HELM_DOCS_VERSION: 1.15.1
 
 jobs:
   release:
+    name: Package, sign and publish
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v1
+        uses: actions/checkout@v7
+        with:
+          # always release the tip of master, also when called from another workflow
+          ref: master
+          fetch-depth: 0
 
       - name: Configure Git
         run: |
-          git config user.name "$GITHUB_ACTOR"
-          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Run chart-releaser
-        uses: helm/chart-releaser-action@v1.0.0
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v3.22.2
+
+      - name: Generate the chart documentation
+        run: |
+          curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/v${HELM_DOCS_VERSION}/helm-docs_${HELM_DOCS_VERSION}_Linux_x86_64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" helm-docs
+          "$RUNNER_TEMP/helm-docs" --chart-search-root charts
+          if [ -n "$(git status --porcelain -- charts)" ]; then
+            git add charts
+            git commit -m "Regenerate chart documentation [skip ci]"
+            git push origin HEAD:master
+          fi
+
+      - name: Check out the Helm repository (gh-pages)
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch origin gh-pages
+            git worktree add -B gh-pages "$RUNNER_TEMP/gh-pages" origin/gh-pages
+          else
+            git worktree add --detach "$RUNNER_TEMP/gh-pages"
+            git -C "$RUNNER_TEMP/gh-pages" checkout --orphan gh-pages
+            git -C "$RUNNER_TEMP/gh-pages" rm -rf --quiet .
+          fi
+
+      - name: Package, sign and publish
         env:
-          CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          ALLOW_UNSIGNED: ${{ vars.ALLOW_UNSIGNED_RELEASE }}
+          ARTIFACTHUB_REPOSITORY_ID: ${{ vars.ARTIFACTHUB_REPOSITORY_ID }}
+          GH_TOKEN: ${{ github.token }}
+          PAGES_DIR: ${{ runner.temp }}/gh-pages
+        run: bash scripts/release.sh

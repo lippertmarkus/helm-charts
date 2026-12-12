@@ -1,0 +1,77 @@
+# Exercises the optional features of the chart.
+image:
+  tag: ltsc2025
+securePassword: "76492d1116743f0423413b16050a5345"
+passwordKeySecretName: mysecret
+database:
+  custom: true
+  server: myserver.database.windows.net
+  name: cronus
+  username: sa
+  securePassword: "76492d1116743f0423413b16050a5345"
+dns:
+  dnsPolicy: ""
+  dnsConfig: null
+customScripts:
+  AdditionalSetup.ps1: |-
+    Write-Host "This was created by Kubernetes."
+commonLabels:
+  example.com/team: erp
+serviceAccount:
+  create: true
+  annotations:
+    azure.workload.identity/client-id: 00000000-0000-0000-0000-000000000000
+podAnnotations:
+  example.com/annotation: "true"
+extraEnv:
+  - name: licensefile
+    valueFrom:
+      secretKeyRef:
+        name: mylicense
+        key: url
+envFrom:
+  - configMapRef:
+      name: bc-settings
+extraVolumes:
+  - name: scratch
+    emptyDir: {}
+extraVolumeMounts:
+  - name: scratch
+    mountPath: C:/scratch
+startupProbe:
+  failureThreshold: 180
+terminationGracePeriodSeconds: 120
+priorityClassName: high-priority
+resources:
+  requests:
+    cpu: "1"
+    memory: 4Gi
+  limits:
+    memory: 8Gi
+tolerations:
+  - key: os
+    operator: Equal
+    value: windows
+    effect: NoSchedule
+ingress:
+  - name: web
+    ingressClassName: nginx
+    hosts:
+      - host: bc1.example.com
+        path: /
+        pathType: ImplementationSpecific
+        servicePort: web
+    tls:
+      - secretName: example-tls
+        hosts:
+          - bc1.example.com
+publish:
+  enabled: true
+  download:
+    params:
+      nugetLocation: https://example.com/nuget/v3/index.json
+      patSecretName: mypat
+      dependencies:
+        - publisher: Comp
+          name: AppName
+          version: "1.2.3.4"

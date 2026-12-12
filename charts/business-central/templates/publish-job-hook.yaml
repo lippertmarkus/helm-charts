@@ -11,12 +11,15 @@ metadata:
 spec:
   template:
     metadata:
-    {{- with .Values.podAnnotations }}
+      {{- with .Values.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
-    {{- end }}
+      {{- end }}
       labels:
-        {{- include "business-central.selectorLabels" . | nindent 8 }}
+        {{- /* must not match the selector of the Business Central service */}}
+        app.kubernetes.io/name: {{ include "business-central.name" . }}-publish
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: publish
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -45,9 +48,9 @@ spec:
           image: "{{ .Values.publish.image.repository }}:{{ .Values.publish.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.publish.image.pullPolicy }}
           args: [
-            "-user", "admin", 
-            "-appFile", "/a/.alpackages/", 
-            "-devServer", "http://{{ include "business-central.fullname" . }}:7049/BC",
+            "-user", {{ .Values.env.username | default "admin" | quote }},
+            "-appFile", "/a/.alpackages/",
+            "-devServer", "http://{{ include "business-central.fullname" . }}:{{ .Values.service.ports.dev | default 7049 }}/BC",
             {{- if .Values.securePassword }}
             "-passwordFile", "/secret/securePassword",
             {{- else }}
