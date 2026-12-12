@@ -21,6 +21,9 @@ maintainers:
     url: https://github.com/scholtz
 icon: https://raw.githubusercontent.com/scholtz/bc-helm-charts/master/charts/business-central/logo.png
 annotations:
+  artifacthub.io/signKey: |
+    fingerprint: 4C4A1B8DCB3D85C82536DC34C102545A90A35964
+    url: https://scholtz.github.io/bc-helm-charts/helm/pgp-public-key.asc
   artifacthub.io/links: |
     - name: Chart source
       url: https://github.com/scholtz/bc-helm-charts/tree/master/charts/business-central
