@@ -4,35 +4,50 @@ This document is for maintainers of this repository (or of a fork). It describes
 
 ## How it works
 
+The version of the chart follows the version of Business Central. There is one line of chart versions per Business Central minor version: chart `29.2.x` contains the default values for Business Central 29.2, chart `28.7.x` the ones for 28.7. The chart source on `master` is the same for all of them, only `version`, `appVersion`, `image.artifactUrl` and the change log are set per version when releasing.
+
 | Workflow | Trigger | What it does |
 |----------|---------|--------------|
-| [Lint and Test Charts](../.github/workflows/lint-test.yaml) | pull requests | `ct lint`, renders the chart with every file in `charts/*/ci/` using Helm 3 and Helm 4, validates the manifests with kubeconform and dry-runs the Business Central updater. |
-| [Update Business Central](../.github/workflows/update-business-central.yaml) | daily, manually | Runs [`scripts/update_bc_version.py`](../scripts/update_bc_version.py). If Microsoft published a newer Business Central release, it updates `image.artifactUrl` in `values.yaml` and `appVersion` in `Chart.yaml`, bumps the chart version, commits to `master` and calls the release workflow. |
-| [Release Charts](../.github/workflows/release.yaml) | push to `master`, manually, called by the updater | Regenerates the chart README with helm-docs, then runs [`scripts/release.sh`](../scripts/release.sh): every chart version which is not in the Helm repository yet is packaged, signed, verified and published. |
+| [Lint and Test Charts](../.github/workflows/lint-test.yaml) | pull requests | `ct lint`, renders the chart with every file in `charts/*/ci/` using Helm 3 and Helm 4, validates the manifests with kubeconform and does a complete dry run of the release with a throwaway signing key. |
+| [Release Charts](../.github/workflows/release.yaml) | daily, push to `master`, manually | Runs [`scripts/release.sh`](../scripts/release.sh), which releases all chart versions which are missing. |
+
+### What gets released
+
+[`scripts/prepare_releases.py`](../scripts/prepare_releases.py) reads the artifact index of Microsoft (`https://bcartifacts-exdbf9fwegejdqak.b02.azurefd.net/onprem/indexes/w1.json`) and maintains all minor versions of the latest three major versions of Business Central (the current one and two back). For each of them it compares the latest build and a digest of the chart source with what was released last (stored in `helm/versions.json` of the Helm repository). A new chart version is released if
+
+- the Business Central version is new: chart `<major>.<minor>.0`
+- Microsoft published a new build of the Business Central version: next patch version
+- the chart source on `master` changed (anything in the chart folder except `README.md` and `ci/`): next patch version for **every** maintained Business Central version
+
+So a merged change of the chart results in about 30 new chart versions. Describe the change in the annotation `artifacthub.io/changes` of `Chart.yaml`, it is shown as change log on Artifact Hub. `version` and `appVersion` in `Chart.yaml` and `image.artifactUrl` in `values.yaml` on `master` are set by the pipeline to the newest version, do not change them manually.
+
+Chart versions of Business Central versions which are not maintained any more stay in the Helm repository, they just do not get new patch versions.
+
+The following optional repository variables (Settings > Secrets and variables > Actions > Variables) change what is tracked:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `BC_MAJORS` | `3` | Number of Business Central major versions to maintain |
+| `BC_ARTIFACT_TYPE` | `onprem` | `onprem` or `sandbox` |
+| `BC_ARTIFACT_COUNTRY` | `w1` | Localization of the default artifacts, e.g. `de` |
+
+On-premises artifacts are used because there is about one per month and they stay available, while there are several sandbox builds every day which are removed after a while. The `image.tag` is the same for all versions, `ltsc2019` always is the latest generic image.
+
+### What gets published
 
 The Helm repository is the folder `helm/` of the `gh-pages` branch, served by GitHub Pages at `https://scholtz.github.io/bc-helm-charts/helm/`. It contains:
 
 - `index.yaml`, the index of the Helm repository
 - `<chart>-<version>.tgz` and `<chart>-<version>.tgz.prov`, the chart packages and their signatures
+- `versions.json`, what was released for which Business Central version (used by the pipeline)
 - `pgp-public-key.asc`, the public key to verify the signatures with
 - `artifacthub-repo.yml`, the metadata which makes the repository a verified publisher on Artifact Hub
 
 Additionally a GitHub release named `<chart>-<version>` with the package attached is created for every chart version.
 
-A chart version is released exactly once. To release a change of a chart, increase `version` in its `Chart.yaml`.
+### Removing a released version
 
-### Which Business Central version is tracked
-
-The updater reads the artifact index of Microsoft (`https://bcartifacts-exdbf9fwegejdqak.b02.azurefd.net/onprem/indexes/w1.json`) and takes the highest version. On-premises releases are tracked because they are published about once a month and stay available, while there are several sandbox builds every day which are removed after a while.
-
-The following optional repository variables (Settings > Secrets and variables > Actions > Variables) change this:
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `BC_ARTIFACT_TYPE` | `onprem` | `onprem` or `sandbox` |
-| `BC_ARTIFACT_COUNTRY` | `w1` | Localization of the default artifacts, e.g. `de` |
-
-To update to a specific version, run the workflow manually and enter the version. The `image.tag` is not changed by the updater, `ltsc2019` always is the latest generic image.
+Delete its `.tgz` and `.tgz.prov` from `helm/` of the `gh-pages` branch, remove its entry from `helm/index.yaml` and delete the GitHub release and tag. Keep `versions.json`, otherwise the version is released again.
 
 ## One-time setup
 
@@ -78,7 +93,7 @@ Then:
        url: https://scholtz.github.io/bc-helm-charts/helm/pgp-public-key.asc
    ```
 
-Only chart versions which are released after this are signed, so increase the chart version if the current one is released already.
+Only chart versions which are released after this are signed.
 
 Verify with:
 
@@ -104,14 +119,15 @@ What Artifact Hub shows comes from the chart:
 | Signed | the `.prov` file next to the package, and the annotation `artifacthub.io/signKey` |
 | Values schema | `values.schema.json` of the chart |
 | Links to this repository | `home`, `sources` and the annotation `artifacthub.io/links` in `Chart.yaml` |
-| Changes | the annotation `artifacthub.io/changes` in `Chart.yaml` (replaced by the updater for automatic releases) |
+| Changes | the annotation `artifacthub.io/changes` in `Chart.yaml` (replaced by the pipeline for releases caused by a new Business Central version) |
 | README | `README.md` of the chart |
 
 ## Running things locally
 
 ```bash
-# what would the updater do?
-python3 scripts/update_bc_version.py --dry-run
+# what would be released? (writes the charts to release to ./stage)
+git worktree add ../gh-pages origin/gh-pages
+python3 scripts/prepare_releases.py --pages-dir ../gh-pages --stage-dir ./stage
 
 # regenerate the README of the chart
 helm-docs --chart-search-root charts

@@ -45,7 +45,18 @@ helm repo update
 helm install myrelease bc-helm-charts/business-central
 ```
 
-Every new Business Central release results in a new version of this chart with an updated default for `image.artifactUrl`. Use `--version` to pin a chart version, or set `image.artifactUrl` yourself to pin the Business Central version independently of the chart version (recommended for anything you want to keep, as an upgrade of the chart otherwise also upgrades Business Central).
+### Chart versions and Business Central versions
+
+The version of the chart follows the version of Business Central: the chart version `<major>.<minor>.<patch>` contains the default values (`image.artifactUrl`) for Business Central `<major>.<minor>`. Without `--version` you get the latest Business Central version, with `--version` you choose the Business Central version:
+```
+helm install myrelease bc-helm-charts/business-central --version "28.7.x"   # Business Central 28.7
+helm install myrelease bc-helm-charts/business-central --version "27.x"     # latest Business Central 27
+helm search repo bc-helm-charts/business-central --versions                 # all available versions
+```
+
+The patch version is not related to Business Central. It is increased when Microsoft publishes a new build of that Business Central version or when the chart itself is improved. Improvements of the chart are released for all minor versions of the latest three major versions of Business Central, so `helm upgrade --version "28.7.x"` gets you the latest chart without changing the Business Central version.
+
+If you use other artifacts than the default ones (e.g. a localization, sandbox artifacts or a pre-built image), set `image.artifactUrl` and `image.tag` yourself. The Business Central version is then independent of the chart version and you can simply use the latest chart.
 
 ### Verifying the chart
 
@@ -78,9 +89,9 @@ helm repo update
 helm upgrade myrelease bc-helm-charts/business-central -f config.yml
 ```
 
-Things to be aware of when upgrading from 2.x to 3.x:
+The chart versions now follow the version of Business Central (e.g. `29.2.0`), so they are all newer than the previous chart versions 2.x. Things to be aware of when upgrading from 2.x:
 
-- The **defaults** of `image.tag` and `image.artifactUrl` changed, as the previous ones are not available for download any more. If you did not set them yourself, the upgrade installs the latest Business Central on-premises version. Set both explicitly to stay on a specific version.
+- The **defaults** of `image.tag` and `image.artifactUrl` changed, as the previous ones are not available for download any more. If you did not set them yourself, the upgrade installs the Business Central version of the chart version you upgrade to (the latest one without `--version`). Use `--version` or set both values explicitly to control which version you get.
 - The default artifacts are now the `onprem` artifacts instead of the `sandbox` ones, as sandbox artifacts are only available for a limited time.
 - Kubernetes 1.19 or newer is required.
 - The generated admin password is kept on upgrades.
@@ -138,7 +149,7 @@ image:
 
 The artifact URL has the format `https://bcartifacts-exdbf9fwegejdqak.b02.azurefd.net/<type>/<version>/<country>` where the type is `onprem` or `sandbox` and the country is `w1` or a localization like `de`, `us` or `dk`. For getting the artifact URL of a specific version you can use the [BcContainerHelper PowerShell module](https://www.powershellgallery.com/packages/BcContainerHelper/) with the `Get-BcArtifactUrl` Cmdlet like described [here](https://freddysblog.com/2020/06/25/working-with-artifacts/). Note that the previously used host `bcartifacts.azureedge.net` was shut down by Microsoft, replace it with the host above in existing values files.
 
-The default of `image.artifactUrl` is the latest on-premises release of Business Central (`w1`) at the time the chart version was released, which is also the `appVersion` of the chart.
+The default of `image.artifactUrl` are the on-premises artifacts (`w1`) of the Business Central version the chart version is made for, which is also the `appVersion` of the chart.
 
 #### Choosing the image tag for your Windows nodes
 

@@ -81,16 +81,6 @@ jobs:
             fi
           done
 
-  updater:
-    name: Business Central updater (dry run)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Dry run
-        run: python3 scripts/update_bc_version.py --dry-run
-
   release-dry-run:
     name: Release (dry run with a throwaway signing key)
     runs-on: ubuntu-latest
@@ -110,6 +100,10 @@ jobs:
           PAGES_DIR: ${{ runner.temp }}/gh-pages
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/v1.15.1/helm-docs_1.15.1_Linux_x86_64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/bin" helm-docs
+          export PATH="$RUNNER_TEMP/bin:$PATH"
           git config --global user.name "ci"
           git config --global user.email "ci@example.invalid"
           git init --quiet "$PAGES_DIR"
@@ -123,11 +117,21 @@ jobs:
           export GPG_PRIVATE_KEY
           unset GNUPGHOME
 
+          # releases a chart version for every maintained Business Central version
           bash scripts/release.sh
           ls -l "$PAGES_DIR/helm"
           test -f "$PAGES_DIR/helm/index.yaml"
-          ls "$PAGES_DIR"/helm/*.tgz.prov
+          test -f "$PAGES_DIR/helm/versions.json"
+          ls "$PAGES_DIR"/helm/*.tgz.prov | wc -l
+          git checkout -- charts
 
           # a second run must not release anything again
           bash scripts/release.sh | tee second-run.log
           grep -q "Released: nothing" second-run.log
+          git checkout -- charts
+
+          # a change of the chart results in a new patch version of every Business Central version
+          echo "# changed" >> charts/business-central/values.yaml
+          bash scripts/release.sh | tee third-run.log
+          grep -q "Released: .*business-central-[0-9]*\.[0-9]*\.1" third-run.log
+          if grep "^Release business-central" third-run.log | grep -v "\.1 for"; then exit 1; fi

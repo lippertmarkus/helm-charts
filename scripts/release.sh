@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Packages, signs and publishes all chart versions which are not part of the Helm repository yet.
 #
+# The version of the chart follows the version of Business Central (chart 29.2.x contains the
+# defaults for Business Central 29.2). scripts/prepare_releases.py decides which versions have
+# to be released, this script packages, signs and publishes them.
+#
 # The Helm repository is a folder (helm/) of the gh-pages branch which is served by GitHub Pages.
 # The chart packages, their provenance files, index.yaml, the public key for verifying the
 # signatures and the Artifact Hub repository metadata are all stored there.
@@ -11,6 +15,8 @@
 #   ALLOW_UNSIGNED=true        release without a signature if there is no private key (e.g. in a fork)
 #   GPG_PASSPHRASE             passphrase of the private key
 #   ARTIFACTHUB_REPOSITORY_ID  ID of the repository on Artifact Hub (optional, for the verified publisher badge)
+#   BC_ARTIFACT_TYPE, BC_ARTIFACT_COUNTRY, BC_MAJORS
+#                              what to track, see scripts/prepare_releases.py (default onprem, w1, 3)
 #   REPO_URL                   URL of the Helm repository (default is derived from the GitHub repository)
 #   GH_TOKEN                   token for creating the GitHub releases
 #   DRY_RUN=true               do not push and do not create GitHub releases
@@ -22,6 +28,7 @@ owner="${GITHUB_REPOSITORY%%/*}"
 repo="${GITHUB_REPOSITORY#*/}"
 REPO_URL="${REPO_URL:-https://${owner}.github.io/${repo}/helm/}"
 PUBLIC_KEY_FILE="pgp-public-key.asc"
+CHART="charts/business-central"
 DRY_RUN="${DRY_RUN:-false}"
 
 out="$PAGES_DIR/helm"
@@ -55,23 +62,44 @@ else
   exit 1
 fi
 
+# --- plan --------------------------------------------------------------------------------
+# One chart version per Business Central version, see scripts/prepare_releases.py
+stage="$work/stage"
+python3 scripts/prepare_releases.py --chart "$CHART" --pages-dir "$PAGES_DIR" --stage-dir "$stage" \
+  --type "${BC_ARTIFACT_TYPE:-onprem}" --country "${BC_ARTIFACT_COUNTRY:-w1}" --majors "${BC_MAJORS:-3}" --update-source
+
+# the README of every version is generated, as it contains the versions
+if command -v helm-docs > /dev/null; then
+  helm-docs --chart-search-root "$stage" > /dev/null
+  helm-docs --chart-search-root charts > /dev/null
+else
+  echo "::notice::helm-docs is not installed, the README files are not regenerated"
+fi
+
+# master always shows the newest released version
+if [ -n "$(git status --porcelain -- charts)" ] && [ "$DRY_RUN" != "true" ]; then
+  git add charts
+  git commit --quiet -m "Update chart to $(awk '$1 == "version:" { print $2 }' "$CHART/Chart.yaml") [skip ci]"
+  git push origin HEAD:master
+fi
+
 # --- package -----------------------------------------------------------------------------
+name="$(basename "$CHART")"
 released=()
-for chart in charts/*/; do
-  [ -f "${chart}Chart.yaml" ] || continue
-  name="$(helm show chart "$chart" | awk '$1 == "name:" { print $2 }')"
-  version="$(helm show chart "$chart" | awk '$1 == "version:" { print $2 }')"
+while IFS= read -r version; do
+  [ -n "$version" ] || continue
+  chart="$stage/charts/$version/$name"
   package="$name-$version.tgz"
 
   if [ -f "$out/$package" ]; then
-    echo "$name $version is already released"
-    continue
+    echo "::error::$name $version is already released"
+    exit 1
   fi
 
   echo "::group::Packaging $name $version"
   helm lint "$chart"
   if [ ${#sign_args[@]} -gt 0 ]; then
-    if ! grep -q "fingerprint: $key_fpr" "${chart}Chart.yaml"; then
+    if ! grep -q "fingerprint: $key_fpr" "$chart/Chart.yaml"; then
       echo "::warning::The annotation artifacthub.io/signKey of $name does not contain the fingerprint $key_fpr of the signing key"
     fi
     helm package "$chart" --destination "$dist" "${sign_args[@]}"
@@ -85,7 +113,10 @@ for chart in charts/*/; do
   cp "$dist/$package" "$out/"
   if [ -f "$dist/$package.prov" ]; then cp "$dist/$package.prov" "$out/"; fi
   released+=("$name-$version")
-done
+done < "$stage/plan.txt"
+
+# remember what was released, so that the next run only releases what changed
+if [ ${#released[@]} -gt 0 ]; then cp "$stage/versions.json" "$out/versions.json"; fi
 
 # --- Helm repository ---------------------------------------------------------------------
 # Only the new packages are indexed and merged into the existing index, so that the
@@ -117,7 +148,8 @@ if git -C "$PAGES_DIR" diff --cached --quiet; then
   echo "The Helm repository is up to date"
 else
   message="Update Helm repository"
-  if [ ${#released[@]} -gt 0 ]; then message="Release ${released[*]}"; fi
+  if [ ${#released[@]} -eq 1 ]; then message="Release ${released[0]}"; fi
+  if [ ${#released[@]} -gt 1 ]; then message="Release ${#released[@]} chart versions (${released[0]} to ${released[-1]})"; fi
   git -C "$PAGES_DIR" commit --quiet -m "$message"
   if [ "$DRY_RUN" = "true" ]; then
     echo "Dry run, not pushing gh-pages"
@@ -132,7 +164,8 @@ if [ "$DRY_RUN" != "true" ] && [ ${#released[@]} -gt 0 ]; then
     files=("$dist/$release.tgz")
     if [ -f "$dist/$release.tgz.prov" ]; then files+=("$dist/$release.tgz.prov"); fi
     chart_name="${release%-*}"
-    notes="Helm chart \`$chart_name\` version \`${release##*-}\`.
+    app_version="$(awk '$1 == "appVersion:" { print $2 }' "$stage/charts/${release##*-}/$chart_name/Chart.yaml")"
+    notes="Helm chart \`$chart_name\` version \`${release##*-}\` with the default values for Business Central \`$app_version\`.
 
 \`\`\`
 helm repo add bc-helm-charts $REPO_URL

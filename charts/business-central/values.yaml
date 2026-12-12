@@ -3,7 +3,7 @@ image:
   repository: mcr.microsoft.com/businesscentral
   # image.tag -- Tag of the image to use. It has to match the Windows version of your nodes: `ltsc2019`, `ltsc2022` or `ltsc2025` for the generic image. See [here](#choosing-the-image-tag-for-your-windows-nodes).
   tag: ltsc2019
-  # image.artifactUrl -- URL of the Business Central artifacts to download and setup on startup. Use `""` if you use a pre-built image in `image.repository`. See [here](#using-artifacts-and-pre-built-images) for more information around the two options. The default is updated automatically with every new Business Central release.
+  # image.artifactUrl -- URL of the Business Central artifacts to download and setup on startup. Use `""` if you use a pre-built image in `image.repository`. See [here](#using-artifacts-and-pre-built-images) for more information around the two options. The default depends on the version of the chart, which follows the version of Business Central.
   artifactUrl: https://bcartifacts-exdbf9fwegejdqak.b02.azurefd.net/onprem/29.2.59433.0/w1
   # image.pullPolicy -- Whether to `Always` try pulling the image or only `IfNotPresent`.
   pullPolicy: IfNotPresent

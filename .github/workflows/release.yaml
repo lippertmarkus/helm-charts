@@ -1,7 +1,15 @@
 name: Release Charts
 
-# Packages and signs every chart version which is not released yet and publishes it to the
-# Helm repository hosted on GitHub Pages (branch gh-pages, folder helm/):
+# The version of the chart follows the version of Business Central: chart 29.2.x contains the
+# default values for Business Central 29.2. This workflow runs daily and on every change of the
+# chart. It releases a new chart version for
+#
+#   * every new Business Central version Microsoft publishes, and
+#   * every maintained Business Central version (all minor versions of the latest three major
+#     versions) when the chart itself changes
+#
+# and publishes the signed packages to the Helm repository hosted on GitHub Pages
+# (branch gh-pages, folder helm/):
 #
 #   helm repo add bc-helm-charts https://scholtz.github.io/bc-helm-charts/helm/
 #
@@ -15,10 +23,11 @@ on:
       - charts/**
       - README.md
       - pgp-public-key.asc
-      - scripts/release.sh
+      - scripts/**
       - .github/workflows/release.yaml
+  schedule:
+    - cron: "23 5 * * *"
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: write
@@ -34,11 +43,12 @@ jobs:
   release:
     name: Package, sign and publish
     runs-on: ubuntu-latest
+    # do not run the schedule in forks
+    if: github.event_name != 'schedule' || github.repository == 'scholtz/bc-helm-charts'
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # always release the tip of master, also when called from another workflow
           ref: master
           fetch-depth: 0
 
@@ -52,16 +62,12 @@ jobs:
         with:
           version: v3.22.2
 
-      - name: Generate the chart documentation
+      - name: Set up helm-docs
         run: |
+          mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/v${HELM_DOCS_VERSION}/helm-docs_${HELM_DOCS_VERSION}_Linux_x86_64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP" helm-docs
-          "$RUNNER_TEMP/helm-docs" --chart-search-root charts
-          if [ -n "$(git status --porcelain -- charts)" ]; then
-            git add charts
-            git commit -m "Regenerate chart documentation [skip ci]"
-            git push origin HEAD:master
-          fi
+            | tar -xz -C "$RUNNER_TEMP/bin" helm-docs
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Check out the Helm repository (gh-pages)
         run: |
@@ -78,6 +84,10 @@ jobs:
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          # Optional repository variables to change what is tracked
+          BC_ARTIFACT_TYPE: ${{ vars.BC_ARTIFACT_TYPE || 'onprem' }}
+          BC_ARTIFACT_COUNTRY: ${{ vars.BC_ARTIFACT_COUNTRY || 'w1' }}
+          BC_MAJORS: ${{ vars.BC_MAJORS || '3' }}
           ALLOW_UNSIGNED: ${{ vars.ALLOW_UNSIGNED_RELEASE }}
           ARTIFACTHUB_REPOSITORY_ID: ${{ vars.ARTIFACTHUB_REPOSITORY_ID }}
           GH_TOKEN: ${{ github.token }}
