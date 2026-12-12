@@ -1,6 +1,6 @@
 # Microsoft Dynamics 365 Business Central
 
-![Version: 3.0.0](https://img.shields.io/badge/Version-3.0.0-informational?style=flat-square)  ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)  ![AppVersion: 29.2.59433.0](https://img.shields.io/badge/AppVersion-29.2.59433.0-informational?style=flat-square)
+![Version: 3.0.1](https://img.shields.io/badge/Version-3.0.1-informational?style=flat-square)  ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)  ![AppVersion: 29.2.59433.0](https://img.shields.io/badge/AppVersion-29.2.59433.0-informational?style=flat-square)
 
 > Streamline your processes, make smarter decisions, and accelerate growth with Dynamics 365 Business Central — a comprehensive business management solution designed for small to medium-sized businesses.
 >
@@ -406,3 +406,7 @@ The chart contains a [JSON schema](values.schema.json) for the values, so typos 
 * <https://github.com/scholtz/bc-helm-charts/tree/master/charts/business-central>
 * <https://github.com/microsoft/nav-docker>
 * <https://github.com/microsoft/BCApps>
+
+## License
+
+This chart is licensed under the [MIT license](https://github.com/scholtz/bc-helm-charts/blob/master/LICENSE). Business Central itself and its container images are subject to the license terms of Microsoft.
