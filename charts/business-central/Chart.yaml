@@ -2,7 +2,7 @@ apiVersion: v2
 name: business-central
 description: An unofficial Helm chart for Microsoft Dynamics 365 Business Central on Kubernetes
 type: application
-version: 3.0.1
+version: 29.2.0
 kubeVersion: ">=1.19.0-0"
 appVersion: 29.2.59433.0
 keywords:
@@ -35,5 +35,5 @@ annotations:
     - name: Business Central container images
       url: https://github.com/microsoft/nav-docker
   artifacthub.io/changes: |
-    - kind: added
-      description: The chart is licensed under the MIT license
+    - kind: changed
+      description: The version of the chart now follows the version of Business Central
