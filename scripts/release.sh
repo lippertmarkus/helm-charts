@@ -7,7 +7,8 @@
 #
 # Environment:
 #   PAGES_DIR                  checkout of the gh-pages branch (required)
-#   GPG_PRIVATE_KEY            ASCII armored private key to sign the packages with (optional, but recommended)
+#   GPG_PRIVATE_KEY            ASCII armored private key to sign the packages with (required)
+#   ALLOW_UNSIGNED=true        release without a signature if there is no private key (e.g. in a fork)
 #   GPG_PASSPHRASE             passphrase of the private key
 #   ARTIFACTHUB_REPOSITORY_ID  ID of the repository on Artifact Hub (optional, for the verified publisher badge)
 #   REPO_URL                   URL of the Helm repository (default is derived from the GitHub repository)
@@ -46,8 +47,12 @@ if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
     exit 1
   fi
   gpg --batch --yes --dearmor --output "$work/pubring.gpg" < "$PUBLIC_KEY_FILE"
-else
+elif [ "${ALLOW_UNSIGNED:-false}" = "true" ]; then
   echo "::warning::The secret GPG_PRIVATE_KEY is not set, the charts are published WITHOUT a signature. See docs/RELEASING.md."
+else
+  # A released chart version is never packaged again, so it would stay unsigned forever.
+  echo "::error::The secret GPG_PRIVATE_KEY is not set. Set it up like described in docs/RELEASING.md (or set the repository variable ALLOW_UNSIGNED_RELEASE to true)."
+  exit 1
 fi
 
 # --- package -----------------------------------------------------------------------------
@@ -83,12 +88,15 @@ for chart in charts/*/; do
 done
 
 # --- Helm repository ---------------------------------------------------------------------
+# Only the new packages are indexed and merged into the existing index, so that the
+# creation dates and digests of the versions which were released earlier are not touched.
 if [ ${#released[@]} -gt 0 ]; then
   if [ -f "$out/index.yaml" ]; then
-    helm repo index "$out" --url "$REPO_URL" --merge "$out/index.yaml"
+    helm repo index "$dist" --url "$REPO_URL" --merge "$out/index.yaml"
   else
-    helm repo index "$out" --url "$REPO_URL"
+    helm repo index "$dist" --url "$REPO_URL"
   fi
+  cp "$dist/index.yaml" "$out/index.yaml"
 fi
 
 if [ -f "$PUBLIC_KEY_FILE" ]; then cp "$PUBLIC_KEY_FILE" "$out/$PUBLIC_KEY_FILE"; fi

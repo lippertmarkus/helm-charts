@@ -52,7 +52,7 @@ curl -fsSL https://scholtz.github.io/bc-helm-charts/helm/index.yaml
 
 ### 3. Signing key
 
-The packages are signed with a PGP key ([Helm provenance](https://helm.sh/docs/topics/provenance/)). Without the secrets below the charts are still released, but unsigned (the workflow prints a warning).
+The packages are signed with a PGP key ([Helm provenance](https://helm.sh/docs/topics/provenance/)). The release workflow fails without the secrets below, because a chart version which was released unsigned can not be signed afterwards. In a fork you can set the repository variable `ALLOW_UNSIGNED_RELEASE` to `true` to release unsigned packages.
 
 Create a key (RSA, as it is supported by all Helm versions) which is only used for this repository:
 
