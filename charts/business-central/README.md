@@ -1,8 +1,6 @@
 # Microsoft Dynamics 365 Business Central
 
-
-
-![Version: 3.0.0](https://img.shields.io/badge/Version-3.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 29.2.59433.0](https://img.shields.io/badge/AppVersion-29.2.59433.0-informational?style=flat-square)
+![Version: 3.0.0](https://img.shields.io/badge/Version-3.0.0-informational?style=flat-square)  ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)  ![AppVersion: 29.2.59433.0](https://img.shields.io/badge/AppVersion-29.2.59433.0-informational?style=flat-square)
 
 > Streamline your processes, make smarter decisions, and accelerate growth with Dynamics 365 Business Central — a comprehensive business management solution designed for small to medium-sized businesses.
 >
@@ -57,7 +55,7 @@ helm install myrelease bc-helm-charts/business-central --verify --keyring bc-hel
 
 The default configuration only allows cluster-internal access to your Business Central instance (`ClusterIP` service). Follow the instructions displayed after the installation on how to use `kubectl port-forward` to gain access.
 
-For external access you may want to use ingress, a load balancer or expose the service via your node ports by configuring `ingress.*` or `service.type`. 
+For external access you may want to use ingress, a load balancer or expose the service via your node ports by configuring `ingress.*` or `service.type`.
 
 ## Uninstalling the Chart
 
@@ -102,7 +100,7 @@ There are four ways for accessing Business Central:
 
 - If you use a managed Kubernetes cluster or your on-premises cluster supports **`LoadBalancer`** services, the easiest way to set up external access is to set `service.type` to `LoadBalancer`. Follow the instructions displayed after the installation on how to get the external IP to access the Business Central web client.
 
-- You can also access Business Central **via ports of the nodes** in your cluster by setting `service.type` to `NodePort`. Follow the instructions displayed after the installation on how to get the port to access the Business Central web client via your Nodes. 
+- You can also access Business Central **via ports of the nodes** in your cluster by setting `service.type` to `NodePort`. Follow the instructions displayed after the installation on how to get the port to access the Business Central web client via your Nodes.
 
 - Using **Ingress** is another option. If you already have an [ingress controller](https://kubernetes.io/docs/concepts/services-networking/ingress-controllers/) deployed you can just enable the ingress option and define the hosts where the web client and web service endpoints should be accessible at:
 ```yaml
@@ -282,7 +280,7 @@ To use this you need to configure which NuGet feed to use and which AL extension
 publish:
   enabled: true
   download:
-    params: 
+    params:
       nugetLocation: "https://myorg.pkgs.visualstudio.com/myproj/_packaging/myfeed/nuget/v3/index.json"
       patSecretName: "mypat"
       dependencies:
@@ -350,7 +348,7 @@ The chart contains a [JSON schema](values.schema.json) for the values, so typos 
 | image.tag | string | `"ltsc2019"` | Tag of the image to use. It has to match the Windows version of your nodes: `ltsc2019`, `ltsc2022` or `ltsc2025` for the generic image. See [here](#choosing-the-image-tag-for-your-windows-nodes). |
 | imagePullSecrets | list | `[]` | List with Kubernetes secrets for pulling images from private repositories. See [docs](https://kubernetes.io/docs/concepts/containers/images/#referring-to-an-imagepullsecrets-on-a-pod). |
 | ingress | list | `[]` | Ingress resources to create. E.g. `[{"name": "myingname", "ingressClassName": "nginx", "annotations": {}, "hosts":[{"host": "bc1.example.com", "path": "/", "pathType": "Prefix", "servicePort": "web"}], "tls": [{"secretName": "example-tls", "hosts": ["bc1.example.com"]}]}]` |
-| livenessProbe | object | `{"periodSeconds":5,"failureThreshold":5}` | Timing of the liveness probe which runs the health check script of the image. |
+| livenessProbe | object | `{"failureThreshold":5,"periodSeconds":5}` | Timing of the liveness probe which runs the health check script of the image. |
 | nameOverride | string | `""` | Override the name of the Helm deployment which the chart name gets prefixed with, e.g. `myoverride-business-central`. |
 | nodeSelector | object | *see below* | Use to select specific nodes to schedule the deployment to like described in the Kubernetes [docs](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector). |
 | nodeSelector."kubernetes.io/os" | string | `"windows"` | OS to schedule the deployment to. |
@@ -376,7 +374,7 @@ The chart contains a [JSON schema](values.schema.json) for the values, so typos 
 | publish.nodeSelector | object | *see below* | Use to select specific nodes to schedule the publish job to like described in the Kubernetes [docs](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector). |
 | publish.nodeSelector."kubernetes.io/os" | string | `"linux"` | OS to schedule the publish job to. |
 | publish.tolerations | list | `[]` | List with [tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/) the publish job has. |
-| readinessProbe | object | `{"periodSeconds":5,"failureThreshold":5}` | Timing of the readiness probe which runs the health check script of the image. |
+| readinessProbe | object | `{"failureThreshold":5,"periodSeconds":5}` | Timing of the readiness probe which runs the health check script of the image. |
 | replicaCount | int | `1` | Number of replicas to deploy. |
 | resources | object | `{}` | Limit [CPU](https://kubernetes.io/docs/tasks/configure-pod-container/assign-cpu-resource/#specify-a-cpu-request-and-a-cpu-limit) and [memory](https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/#specify-a-memory-request-and-a-memory-limit) resources this workload can use. |
 | securePassword | string | `""` | AES-encrypted password of the admin user. Requires `passwordKeySecretName` to be set. See [here](#setting-a-password) on how this works. |
@@ -396,8 +394,8 @@ The chart contains a [JSON schema](values.schema.json) for the values, so typos 
 | serviceAccount.annotations | object | `{}` | Annotations to add to the created service account, e.g. for workload identity. |
 | serviceAccount.create | bool | `false` | Whether to create a [service account](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/). If disabled, `serviceAccount.name` or the `default` service account of the namespace is used. |
 | serviceAccount.name | string | `""` | The name of the service account to use. If `serviceAccount.create` is enabled and no name is set, the name of the release is used. |
-| startupProbe | object | `{"timeoutSeconds":2,"initialDelaySeconds":30,"periodSeconds":10,"failureThreshold":60}` | Timing of the startup probe which runs the health check script of the image. The default waits up to 10 minutes for Business Central to start, increase `failureThreshold` for slow nodes or big databases. |
-| terminationGracePeriodSeconds | string | `null` | Seconds to wait for the Pod to terminate gracefully. Uses the Kubernetes default if not set. |
+| startupProbe | object | `{"failureThreshold":60,"initialDelaySeconds":30,"periodSeconds":10,"timeoutSeconds":2}` | Timing of the startup probe which runs the health check script of the image. The default waits up to 10 minutes for Business Central to start, increase `failureThreshold` for slow nodes or big databases. |
+| terminationGracePeriodSeconds | string | `nil` | Seconds to wait for the Pod to terminate gracefully. Uses the Kubernetes default if not set. |
 | tolerations | list | `[]` | List with [tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/) this workload has. |
 | topologySpreadConstraints | list | `[]` | [Topology spread constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/) of the Pod. |
 | updateStrategy | string | `"Recreate"` | The strategy to use when updating pods. Either `Recreate` or `RollingUpdate` |
