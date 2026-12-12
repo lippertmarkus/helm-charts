@@ -21,3 +21,6 @@
 .idea/
 *.tmproj
 .vscode/
+# Files not needed in the chart package
+ci/
+README.md.gotmpl

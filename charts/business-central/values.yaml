@@ -1,10 +1,10 @@
 image:
-  # image.repository -- Repository of the image to use. You can use a generic image and set `image.artifactUrl` or use a pre-built image and set `image.artifactUrl` to `""`. See [here](#using-artifacts-and-pre-built-images) for more information. around the two options.
+  # image.repository -- Repository of the image to use. You can use a generic image and set `image.artifactUrl` or use a pre-built image and set `image.artifactUrl` to `""`. See [here](#using-artifacts-and-pre-built-images) for more information around the two options.
   repository: mcr.microsoft.com/businesscentral
-  # image.tag -- Tag of the image to use
-  tag: 10.0.17763.2686
-  # image.artifactUrl -- URL of the Business Central artifacts to download and setup on startup. Use `""` if you use a pre-built image in `image.repository`. See [here](#using-artifacts-and-pre-built-images) for mor information. around the two options.
-  artifactUrl: https://bcartifacts.azureedge.net/sandbox/20.0.37253.40399/w1
+  # image.tag -- Tag of the image to use. It has to match the Windows version of your nodes: `ltsc2019`, `ltsc2022` or `ltsc2025` for the generic image. See [here](#choosing-the-image-tag-for-your-windows-nodes).
+  tag: ltsc2019
+  # image.artifactUrl -- URL of the Business Central artifacts to download and setup on startup. Use `""` if you use a pre-built image in `image.repository`. See [here](#using-artifacts-and-pre-built-images) for more information around the two options. The default is updated automatically with every new Business Central release.
+  artifactUrl: https://bcartifacts-exdbf9fwegejdqak.b02.azurefd.net/onprem/29.2.59433.0/w1
   # image.pullPolicy -- Whether to `Always` try pulling the image or only `IfNotPresent`.
   pullPolicy: IfNotPresent
 
@@ -33,18 +33,19 @@ database:
 
 
 # env -- Configure application via environment variables. See `values.yaml` for more options you can add.
-# @default -- *The two variables below are set per default*
+# @default -- *The three variables below are set per default*
 env:
   # env.Accept_eula -- Whether to accept (`Y`) or decline (`N`) the [EULA](https://go.microsoft.com/fwlink/?linkid=861843).
   Accept_eula: "Y"
   # env.UseSSL -- Whether to use SSL for the webclient (`Y`) or not (`N`). If set to `Y` generates a self-signed certificate per default.
   UseSSL: "N"
-  # PublicDnsName: bc1.example.com
+  # env.Accept_outdated -- Whether to allow running Business Central versions which are no longer the latest (`Y`) or not (`N`).
   Accept_outdated: "Y"
+  # PublicDnsName: bc1.example.com
   # webserverinstance: BC
   # Auth: NavUserPassword  # Windows, NavUserPassword
   # username: admin
-  # licensefile: https://lic.example.com/lic.flf
+  # licensefile: https://lic.example.com/lic.bclicense
   # appBacpac: ""
   # tenantBacpac: ""
   # multitenant: N
@@ -58,12 +59,21 @@ env:
   # customWebSettings: ""
   # exitOnError: N
 
+# extraEnv -- Additional environment variables in the Kubernetes format, e.g. for values from secrets or config maps.
+# E.g. `[{"name": "licensefile", "valueFrom": {"secretKeyRef": {"name": "mysecret", "key": "licenseUrl"}}}]`
+extraEnv: []
+
+# envFrom -- Sources to populate environment variables from, see [Kubernetes docs](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/#configure-all-key-value-pairs-in-a-configmap-as-container-environment-variables).
+envFrom: []
+
 dns:
+  # dns.dnsPolicy -- [DNS policy](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/#pod-s-dns-policy) of the Pod. Set `dns.dnsPolicy` to `""` and `dns.dnsConfig` to `null` to use the DNS of the cluster, e.g. to resolve cluster-internal names.
   dnsPolicy: None
+  # dns.dnsConfig -- [DNS config](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/#pod-dns-config) of the Pod.
   dnsConfig:
     nameservers:
-    - 8.8.8.8 # DNS Server 1
-    
+      - 8.8.8.8
+
 # updateStrategy -- The strategy to use when updating pods. Either `Recreate` or `RollingUpdate`
 updateStrategy: Recreate
 
@@ -72,7 +82,7 @@ customScripts: {}
   # AdditionalSetup.ps1: |-
   #   Write-Host "This was created by Kubernetes."
 
-# passwordKeySecretName -- Name of the Kubernetes secret which contains the AES key within `passwordKey` for decrypting `secretPassword` or `database.secretPassword`. See [here](#setting-a-password) on how this works.
+# passwordKeySecretName -- Name of the Kubernetes secret which contains the AES key within `passwordKey` for decrypting `securePassword` or `database.securePassword`. See [here](#setting-a-password) on how this works.
 passwordKeySecretName: ""
 
 # replicaCount -- Number of replicas to deploy.
@@ -88,9 +98,16 @@ volumes: []
   #   storageRequest: 12Gi
   #   mountPath: 'C:\DatabasesVol'
   #   existingClaim: 'myClaim'
-  #   #secret: mylicenses
-  #   #secretKey: mylic-bc19
-  #   #secretFileName: mylic.flf
+  #   annotations: {}
+  #   # secret: mylicenses
+  #   # secretKey: mylic-bc
+  #   # secretFileName: mylic.bclicense
+
+# extraVolumes -- Additional volumes in the Kubernetes format to add to the Pod, e.g. `emptyDir`, `configMap` or CSI volumes.
+extraVolumes: []
+
+# extraVolumeMounts -- Additional volume mounts in the Kubernetes format to add to the Business Central container.
+extraVolumeMounts: []
 
 # imagePullSecrets -- List with Kubernetes secrets for pulling images from private repositories. See [docs](https://kubernetes.io/docs/concepts/containers/images/#referring-to-an-imagepullsecrets-on-a-pod).
 imagePullSecrets: []
@@ -99,9 +116,16 @@ nameOverride: ""
 # fullnameOverride -- Override the full name of the deployment, e.g. `myfullnameoverride`.
 fullnameOverride: ""
 
+# commonLabels -- Additional [labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels) to add to all resources created by the chart.
+commonLabels: {}
+
 serviceAccount:
-  # serviceAccount.name -- The name of the [service account](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/) to use.
+  # serviceAccount.create -- Whether to create a [service account](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/). If disabled, `serviceAccount.name` or the `default` service account of the namespace is used.
+  create: false
+  # serviceAccount.name -- The name of the service account to use. If `serviceAccount.create` is enabled and no name is set, the name of the release is used.
   name: ""
+  # serviceAccount.annotations -- Annotations to add to the created service account, e.g. for workload identity.
+  annotations: {}
 
 # podAnnotations -- [Annotations](https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/) to add to the metadata of the Pods.
 podAnnotations: {}
@@ -111,47 +135,75 @@ podSelectorLabels: {}
 
 # podSecurityContext -- Configure the [security context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/) of the Pod.
 podSecurityContext: {}
-  # fsGroup: 2000
+  # windowsOptions:
+  #   gmsaCredentialSpecName: my-gmsa
 
 # securityContext -- Configure the [security context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/) of the Container.
 securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+  # windowsOptions:
+  #   runAsUserName: ContainerAdministrator
 
+# livenessProbe -- Timing of the liveness probe which runs the health check script of the image.
+livenessProbe:
+  periodSeconds: 5
+  failureThreshold: 5
+
+# readinessProbe -- Timing of the readiness probe which runs the health check script of the image.
+readinessProbe:
+  periodSeconds: 5
+  failureThreshold: 5
+
+# startupProbe -- Timing of the startup probe which runs the health check script of the image. The default waits up to 10 minutes for Business Central to start, increase `failureThreshold` for slow nodes or big databases.
+startupProbe:
+  timeoutSeconds: 2
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  failureThreshold: 60
+
+# terminationGracePeriodSeconds -- Seconds to wait for the Pod to terminate gracefully. Uses the Kubernetes default if not set.
+terminationGracePeriodSeconds: null
+
+# priorityClassName -- Name of the [priority class](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/) of the Pod.
+priorityClassName: ""
 
 service:
   # service.type -- [Type of the service](https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types) which exposes Business Central, e.g. `ClusterIP`, `LoadBalancer` or `NodePort`.
   type: ClusterIP
+  # service.annotations -- Annotations to add to the service, e.g. for configuring a cloud load balancer.
+  annotations: {}
+  # service.loadBalancerSourceRanges -- List of IP ranges which are allowed to access a service of type `LoadBalancer`.
+  loadBalancerSourceRanges: []
+  # service.externalTrafficPolicy -- External traffic policy of the service (`Cluster` or `Local`). Uses the Kubernetes default if not set.
+  externalTrafficPolicy: ""
   ports:
-    # service.ports.ssh -- Port of the service to access the web client. Remove to disable access.
+    # service.ports.ssh -- Port of an additional service of type `LoadBalancer` to access the container via SSH. Leave empty to disable access.
     ssh: ""
-    # service.ports.web -- Port of the service to access the web client. Remove to disable access.
+    # service.ports.web -- Port of the service to access the web client. Set to `""` to disable access.
     web: 80
-    # service.ports.webtls -- Port of the service to access the web client via TLS. Remove to disable access.
+    # service.ports.webtls -- Port of the service to access the web client via TLS. Set to `""` to disable access.
     webtls: 443
-    # service.ports.soap -- Port of the service to access the SOAP webservices. Remove to disable access.
+    # service.ports.soap -- Port of the service to access the SOAP webservices. Set to `""` to disable access.
     soap: 7047
-    # service.ports.odata -- Port of the service to access the OData webservice. Remove to disable access.
+    # service.ports.odata -- Port of the service to access the OData webservice. Set to `""` to disable access.
     odata: 7048
-    # service.ports.dev -- Port of the service to access the development endpoint. Remove to disable access.
+    # service.ports.dev -- Port of the service to access the development endpoint. Set to `""` to disable access.
     dev: 7049
-    # service.ports.dl -- Port of the service to access the files like the AL VS code extension via web. Remove to disable access.
+    # service.ports.snap -- Port of the service to access the snapshot debugger endpoint, e.g. `7083`. Leave empty to disable access.
+    snap: ""
+    # service.ports.dl -- Port of the service to access the files like the AL VS code extension via web. Set to `""` to disable access.
     dl: 8080
 
 # ingress -- Ingress resources to create.
-# E.g. `[{"name": "myingname", "annotations": { "kubernetes.io/ingress.class": "nginx" }, "hosts":[{"host": "bc1.example.com", "path": "/", "servicePort": "web"}], "tls": [{"secretName": "example-tls", "hosts": ["bc1.example.com"]}]}]`
+# E.g. `[{"name": "myingname", "ingressClassName": "nginx", "annotations": {}, "hosts":[{"host": "bc1.example.com", "path": "/", "pathType": "Prefix", "servicePort": "web"}], "tls": [{"secretName": "example-tls", "hosts": ["bc1.example.com"]}]}]`
 ingress: []
   # - name: myingname
+  #   ingressClassName: nginx
   #   annotations: {}
-  #     kubernetes.io/ingress.class: nginx
-  #     kubernetes.io/tls-acme: "true"
+  #     # cert-manager.io/cluster-issuer: letsencrypt
   #   hosts:
   #     - host: bc1.example.com
   #       path: /
+  #       pathType: Prefix
   #       servicePort: web
   #     - host: bc1-secure.example.com
   #       path: /
@@ -176,11 +228,11 @@ ingress: []
 # resources -- Limit [CPU](https://kubernetes.io/docs/tasks/configure-pod-container/assign-cpu-resource/#specify-a-cpu-request-and-a-cpu-limit) and [memory](https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/#specify-a-memory-request-and-a-memory-limit) resources this workload can use.
 resources: {}
   # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
+  #   cpu: "4"
+  #   memory: 8Gi
   # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+  #   cpu: "1"
+  #   memory: 4Gi
 
 # nodeSelector -- Use to select specific nodes to schedule the deployment to like described in the Kubernetes [docs](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector).
 # @default -- *see below*
@@ -193,6 +245,9 @@ tolerations: []
 
 # affinity -- Constrain which nodes the workload is eligible to be scheduled on, see [Kubernetes docs](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity).
 affinity: {}
+
+# topologySpreadConstraints -- [Topology spread constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/) of the Pod.
+topologySpreadConstraints: []
 
 # publish -- **EXPERIMENTAL**: Automatically download an AL app with `publish.download.image.*` and publish it with `publish.image.*`
 # @default -- *see below*

@@ -1,0 +1,16 @@
+service:
+  type: LoadBalancer
+  annotations:
+    service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+  loadBalancerSourceRanges:
+    - 10.0.0.0/8
+  ports:
+    ssh: 22
+    soap: ""
+    odata: ""
+    dev: ""
+    dl: ""
+    snap: 7083
+image:
+  tag: ltsc2022
+password: "P@ssw0rd-for-ci"

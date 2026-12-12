@@ -6,6 +6,12 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ $fullName }}-{{ .name }}
+  labels:
+    {{- include "business-central.labels" $ | nindent 4 }}
+  {{- with .annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   storageClassName: {{ .storageClassName | default "default" }}
   {{- with .accessModes }}

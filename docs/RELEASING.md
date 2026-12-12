@@ -1,0 +1,122 @@
+# Releasing and repository setup
+
+This document is for maintainers of this repository (or of a fork). It describes how the charts get released and the one-time setup which is needed for it.
+
+## How it works
+
+| Workflow | Trigger | What it does |
+|----------|---------|--------------|
+| [Lint and Test Charts](../.github/workflows/lint-test.yaml) | pull requests | `ct lint`, renders the chart with every file in `charts/*/ci/` using Helm 3 and Helm 4, validates the manifests with kubeconform and dry-runs the Business Central updater. |
+| [Update Business Central](../.github/workflows/update-business-central.yaml) | daily, manually | Runs [`scripts/update_bc_version.py`](../scripts/update_bc_version.py). If Microsoft published a newer Business Central release, it updates `image.artifactUrl` in `values.yaml` and `appVersion` in `Chart.yaml`, bumps the chart version, commits to `master` and calls the release workflow. |
+| [Release Charts](../.github/workflows/release.yaml) | push to `master`, manually, called by the updater | Regenerates the chart README with helm-docs, then runs [`scripts/release.sh`](../scripts/release.sh): every chart version which is not in the Helm repository yet is packaged, signed, verified and published. |
+
+The Helm repository is the folder `helm/` of the `gh-pages` branch, served by GitHub Pages at `https://scholtz.github.io/bc-helm-charts/helm/`. It contains:
+
+- `index.yaml`, the index of the Helm repository
+- `<chart>-<version>.tgz` and `<chart>-<version>.tgz.prov`, the chart packages and their signatures
+- `pgp-public-key.asc`, the public key to verify the signatures with
+- `artifacthub-repo.yml`, the metadata which makes the repository a verified publisher on Artifact Hub
+
+Additionally a GitHub release named `<chart>-<version>` with the package attached is created for every chart version.
+
+A chart version is released exactly once. To release a change of a chart, increase `version` in its `Chart.yaml`.
+
+### Which Business Central version is tracked
+
+The updater reads the artifact index of Microsoft (`https://bcartifacts-exdbf9fwegejdqak.b02.azurefd.net/onprem/indexes/w1.json`) and takes the highest version. On-premises releases are tracked because they are published about once a month and stay available, while there are several sandbox builds every day which are removed after a while.
+
+The following optional repository variables (Settings > Secrets and variables > Actions > Variables) change this:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `BC_ARTIFACT_TYPE` | `onprem` | `onprem` or `sandbox` |
+| `BC_ARTIFACT_COUNTRY` | `w1` | Localization of the default artifacts, e.g. `de` |
+
+To update to a specific version, run the workflow manually and enter the version. The `image.tag` is not changed by the updater, `ltsc2019` always is the latest generic image.
+
+## One-time setup
+
+### 1. Workflow permissions
+
+Settings > Actions > General > Workflow permissions has to be "Read and write permissions", as the workflows push to `master` and `gh-pages` and create releases. If `master` is protected, the `github-actions[bot]` needs to be allowed to push.
+
+### 2. GitHub Pages
+
+After the first run of the release workflow created the `gh-pages` branch: Settings > Pages > Build and deployment > Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`.
+
+Verify with:
+
+```bash
+curl -fsSL https://scholtz.github.io/bc-helm-charts/helm/index.yaml
+```
+
+### 3. Signing key
+
+The packages are signed with a PGP key ([Helm provenance](https://helm.sh/docs/topics/provenance/)). Without the secrets below the charts are still released, but unsigned (the workflow prints a warning).
+
+Create a key (RSA, as it is supported by all Helm versions) which is only used for this repository:
+
+```bash
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase 'CHOOSE-A-PASSPHRASE' --quick-generate-key "bc-helm-charts <scholtz@users.noreply.github.com>" rsa4096 sign never
+gpg --armor --export > pgp-public-key.asc
+gpg --batch --pinentry-mode loopback --passphrase 'CHOOSE-A-PASSPHRASE' --armor --export-secret-keys > private-key.asc
+gpg --list-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }'   # the fingerprint
+```
+
+Then:
+
+1. Add the repository secrets `GPG_PRIVATE_KEY` (content of `private-key.asc`) and `GPG_PASSPHRASE`, e.g. with `gh secret set GPG_PRIVATE_KEY < private-key.asc` and `gh secret set GPG_PASSPHRASE`.
+2. Store `private-key.asc` and the passphrase somewhere safe (password manager) and delete the file. Never commit it.
+3. Commit `pgp-public-key.asc` to the root of the repository. The release fails if the packages can not be verified with this key.
+4. Add the fingerprint to the annotations of `charts/business-central/Chart.yaml`, so that Artifact Hub is able to show how to verify the chart:
+
+   ```yaml
+   annotations:
+     artifacthub.io/signKey: |
+       fingerprint: <FINGERPRINT>
+       url: https://scholtz.github.io/bc-helm-charts/helm/pgp-public-key.asc
+   ```
+
+Only chart versions which are released after this are signed, so increase the chart version if the current one is released already.
+
+Verify with:
+
+```bash
+curl -fsSL https://scholtz.github.io/bc-helm-charts/helm/pgp-public-key.asc | gpg --dearmor > bc-helm-charts.gpg
+helm repo add bc-helm-charts https://scholtz.github.io/bc-helm-charts/helm/
+helm pull bc-helm-charts/business-central --verify --keyring bc-helm-charts.gpg
+```
+
+### 4. Artifact Hub
+
+1. Sign in at <https://artifacthub.io>, open the Control Panel and choose "Add repository".
+2. Kind "Helm charts", name `bc-helm-charts`, URL `https://scholtz.github.io/bc-helm-charts/helm/`.
+3. After the repository was added, copy its ID from the control panel ("ID" on the card of the repository).
+4. Add it as repository variable `ARTIFACTHUB_REPOSITORY_ID` (Settings > Secrets and variables > Actions > Variables, or `gh variable set ARTIFACTHUB_REPOSITORY_ID --body <ID>`) and run the "Release Charts" workflow manually. It publishes `artifacthub-repo.yml` with the ID.
+5. With the next processing of the repository by Artifact Hub (takes up to 30 minutes) it is marked as **verified publisher**.
+
+What Artifact Hub shows comes from the chart:
+
+| Shown on Artifact Hub | Source |
+|-----------------------|--------|
+| Verified publisher | `artifacthub-repo.yml` in the Helm repository with the matching `repositoryID` |
+| Signed | the `.prov` file next to the package, and the annotation `artifacthub.io/signKey` |
+| Values schema | `values.schema.json` of the chart |
+| Links to this repository | `home`, `sources` and the annotation `artifacthub.io/links` in `Chart.yaml` |
+| Changes | the annotation `artifacthub.io/changes` in `Chart.yaml` (replaced by the updater for automatic releases) |
+| README | `README.md` of the chart |
+
+## Running things locally
+
+```bash
+# what would the updater do?
+python3 scripts/update_bc_version.py --dry-run
+
+# regenerate the README of the chart
+helm-docs --chart-search-root charts
+
+# lint and render
+helm lint --strict charts/business-central
+for f in charts/business-central/ci/*-values.yaml; do helm template my-release charts/business-central -f "$f" > /dev/null; done
+```

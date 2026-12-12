@@ -1,4 +1,3 @@
-{{/* vim: set filetype=mustache: */}}
 {{/*
 Expand the name of the chart.
 */}}
@@ -41,10 +40,13 @@ helm.sh/chart: {{ include "business-central.chart" . }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- with .Values.commonLabels }}
+{{ toYaml . }}
+{{- end }}
 {{- end }}
 
 {{/*
-Selector labels
+Selector labels. These are immutable for existing releases, do not change them.
 */}}
 {{- define "business-central.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "business-central.name" . }}
