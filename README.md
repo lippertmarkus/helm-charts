@@ -55,7 +55,7 @@ Have a look at the [migration notes](https://github.com/scholtz/bc-helm-charts/b
 
 ## Contributing
 
-Issues and pull requests are welcome. Pull requests are linted with [chart-testing](https://github.com/helm/chart-testing) and the charts are rendered and validated with Helm 3 and Helm 4. As Business Central needs Windows nodes, the charts are not installed into a cluster by the pipeline.
+[Issues](https://github.com/scholtz/bc-helm-charts/issues) and pull requests are welcome, whether it is a question, a bug report or an improvement of the charts or the documentation. Pull requests are linted with [chart-testing](https://github.com/helm/chart-testing) and the charts are rendered and validated with Helm 3 and Helm 4. As Business Central needs Windows nodes, the charts are not installed into a cluster by the pipeline.
 
 - Increase the `version` in `Chart.yaml` when changing a chart, every version is released automatically when merged to `master`.
 - Document values with [helm-docs](https://github.com/norwoodj/helm-docs) comments in `values.yaml` and add them to `values.schema.json`. The `README.md` of the chart is generated from `README.md.gotmpl`, so change the template instead.
@@ -64,3 +64,7 @@ Issues and pull requests are welcome. Pull requests are linted with [chart-testi
 ## Disclaimer
 
 This is a community project which is not affiliated with or supported by Microsoft. Running Business Central requires accepting the license terms of Microsoft and a valid license for anything else than evaluation.
+
+## License
+
+[MIT](https://github.com/scholtz/bc-helm-charts/blob/master/LICENSE)
