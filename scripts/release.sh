@@ -148,6 +148,8 @@ if [ -f "$PUBLIC_KEY_FILE" ]; then cp "$PUBLIC_KEY_FILE" "$out/$PUBLIC_KEY_FILE"
 # Artifact Hub reads this file from the repository URL, the ID proves the ownership (verified publisher)
 if [ -n "$metadata_new" ]; then
   printf '%s\n' "$metadata_new" > "$metadata"
+  # also at the root of the GitHub Pages site (https://<owner>.github.io/<repo>/artifacthub-repo.yml)
+  printf '%s\n' "$metadata_new" > "$PAGES_DIR/artifacthub-repo.yml"
 else
   echo "::notice::The variable ARTIFACTHUB_REPOSITORY_ID is not set, the repository is not a verified publisher on Artifact Hub yet. See docs/RELEASING.md."
 fi

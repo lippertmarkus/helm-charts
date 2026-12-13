@@ -41,7 +41,7 @@ The Helm repository is the folder `helm/` of the `gh-pages` branch, served by Gi
 - `<chart>-<version>.tgz` and `<chart>-<version>.tgz.prov`, the chart packages and their signatures
 - `versions.json`, what was released for which Business Central version (used by the pipeline)
 - `pgp-public-key.asc`, the public key to verify the signatures with
-- `artifacthub-repo.yml`, the metadata which makes the repository a verified publisher on Artifact Hub
+- `artifacthub-repo.yml`, the metadata which makes the repository a verified publisher on Artifact Hub (also published at the root of the site, `https://scholtz.github.io/bc-helm-charts/artifacthub-repo.yml`)
 
 Additionally a GitHub release named `<chart>-<version>` with the package attached is created for every chart version.
 
