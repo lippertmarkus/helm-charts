@@ -28,6 +28,11 @@ on:
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      refresh_index:
+        description: Regenerate index.yaml without a release, so that Artifact Hub processes the repository again
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -90,6 +95,7 @@ jobs:
           BC_MAJORS: ${{ vars.BC_MAJORS || '3' }}
           ALLOW_UNSIGNED: ${{ vars.ALLOW_UNSIGNED_RELEASE }}
           ARTIFACTHUB_REPOSITORY_ID: ${{ vars.ARTIFACTHUB_REPOSITORY_ID }}
+          REFRESH_INDEX: ${{ inputs.refresh_index || 'false' }}
           GH_TOKEN: ${{ github.token }}
           PAGES_DIR: ${{ runner.temp }}/gh-pages
         run: bash scripts/release.sh

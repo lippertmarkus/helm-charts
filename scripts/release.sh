@@ -15,6 +15,7 @@
 #   ALLOW_UNSIGNED=true        release without a signature if there is no private key (e.g. in a fork)
 #   GPG_PASSPHRASE             passphrase of the private key
 #   ARTIFACTHUB_REPOSITORY_ID  ID of the repository on Artifact Hub (optional, for the verified publisher badge)
+#   REFRESH_INDEX=true         regenerate index.yaml even if nothing is released (makes Artifact Hub process the repository again)
 #   BC_ARTIFACT_TYPE, BC_ARTIFACT_COUNTRY, BC_MAJORS
 #                              what to track, see scripts/prepare_releases.py (default onprem, w1, 3)
 #   REPO_URL                   URL of the Helm repository (default is derived from the GitHub repository)
@@ -121,7 +122,19 @@ if [ ${#released[@]} -gt 0 ]; then cp "$stage/versions.json" "$out/versions.json
 # --- Helm repository ---------------------------------------------------------------------
 # Only the new packages are indexed and merged into the existing index, so that the
 # creation dates and digests of the versions which were released earlier are not touched.
-if [ ${#released[@]} -gt 0 ]; then
+# Artifact Hub only processes a repository again when its index.yaml changes. When the repository
+# metadata changes without a release, the index is regenerated (new "generated" date, same entries),
+# otherwise Artifact Hub would never read the new metadata.
+metadata="$out/artifacthub-repo.yml"
+metadata_new=""
+if [ -n "${ARTIFACTHUB_REPOSITORY_ID:-}" ]; then
+  metadata_new="$(printf '# Artifact Hub repository metadata, see https://artifacthub.io/docs/topics/repositories/\nrepositoryID: %s' "$ARTIFACTHUB_REPOSITORY_ID")"
+fi
+refresh_index=false
+if [ -n "$metadata_new" ] && [ "$metadata_new" != "$(cat "$metadata" 2>/dev/null || true)" ]; then refresh_index=true; fi
+if [ "${REFRESH_INDEX:-false}" = "true" ]; then refresh_index=true; fi
+
+if [ ${#released[@]} -gt 0 ] || { [ "$refresh_index" = "true" ] && [ -f "$out/index.yaml" ]; }; then
   if [ -f "$out/index.yaml" ]; then
     helm repo index "$dist" --url "$REPO_URL" --merge "$out/index.yaml"
   else
@@ -133,9 +146,8 @@ fi
 if [ -f "$PUBLIC_KEY_FILE" ]; then cp "$PUBLIC_KEY_FILE" "$out/$PUBLIC_KEY_FILE"; fi
 
 # Artifact Hub reads this file from the repository URL, the ID proves the ownership (verified publisher)
-if [ -n "${ARTIFACTHUB_REPOSITORY_ID:-}" ]; then
-  printf '# Artifact Hub repository metadata, see https://artifacthub.io/docs/topics/repositories/\nrepositoryID: %s\n' \
-    "$ARTIFACTHUB_REPOSITORY_ID" > "$out/artifacthub-repo.yml"
+if [ -n "$metadata_new" ]; then
+  printf '%s\n' "$metadata_new" > "$metadata"
 else
   echo "::notice::The variable ARTIFACTHUB_REPOSITORY_ID is not set, the repository is not a verified publisher on Artifact Hub yet. See docs/RELEASING.md."
 fi
