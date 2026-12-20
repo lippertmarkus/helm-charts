@@ -14,7 +14,8 @@
 #   GPG_PRIVATE_KEY            ASCII armored private key to sign the packages with (required)
 #   ALLOW_UNSIGNED=true        release without a signature if there is no private key (e.g. in a fork)
 #   GPG_PASSPHRASE             passphrase of the private key
-#   ARTIFACTHUB_REPOSITORY_ID  ID of the repository on Artifact Hub (optional, for the verified publisher badge)
+#   ARTIFACTHUB_REPOSITORY_ID  ID of the repository on Artifact Hub, only used when artifacthub-repo.yml
+#                              does not exist in the repository (optional, for the verified publisher badge)
 #   REFRESH_INDEX=true         regenerate index.yaml even if nothing is released (makes Artifact Hub process the repository again)
 #   BC_ARTIFACT_TYPE, BC_ARTIFACT_COUNTRY, BC_MAJORS
 #                              what to track, see scripts/prepare_releases.py (default onprem, w1, 3)
@@ -29,6 +30,7 @@ owner="${GITHUB_REPOSITORY%%/*}"
 repo="${GITHUB_REPOSITORY#*/}"
 REPO_URL="${REPO_URL:-https://${owner}.github.io/${repo}/helm/}"
 PUBLIC_KEY_FILE="pgp-public-key.asc"
+METADATA_FILE="artifacthub-repo.yml"
 CHART="charts/business-central"
 DRY_RUN="${DRY_RUN:-false}"
 
@@ -127,7 +129,15 @@ if [ ${#released[@]} -gt 0 ]; then cp "$stage/versions.json" "$out/versions.json
 # otherwise Artifact Hub would never read the new metadata.
 metadata="$out/artifacthub-repo.yml"
 metadata_new=""
-if [ -n "${ARTIFACTHUB_REPOSITORY_ID:-}" ]; then
+# the metadata is kept in artifacthub-repo.yml on master, the variable ARTIFACTHUB_REPOSITORY_ID
+# is only used when that file does not exist (e.g. in a fork)
+if [ -f "$METADATA_FILE" ]; then
+  metadata_new="$(cat "$METADATA_FILE")"
+  if ! grep -Eq '^repositoryID: *[0-9a-f-]{36} *$' "$METADATA_FILE"; then
+    echo "::error::$METADATA_FILE does not contain a valid repositoryID"
+    exit 1
+  fi
+elif [ -n "${ARTIFACTHUB_REPOSITORY_ID:-}" ]; then
   metadata_new="$(printf '# Artifact Hub repository metadata, see https://artifacthub.io/docs/topics/repositories/\nrepositoryID: %s' "$ARTIFACTHUB_REPOSITORY_ID")"
 fi
 refresh_index=false
@@ -151,7 +161,7 @@ if [ -n "$metadata_new" ]; then
   # also at the root of the GitHub Pages site (https://<owner>.github.io/<repo>/artifacthub-repo.yml)
   printf '%s\n' "$metadata_new" > "$PAGES_DIR/artifacthub-repo.yml"
 else
-  echo "::notice::The variable ARTIFACTHUB_REPOSITORY_ID is not set, the repository is not a verified publisher on Artifact Hub yet. See docs/RELEASING.md."
+  echo "::notice::Neither $METADATA_FILE nor the variable ARTIFACTHUB_REPOSITORY_ID exists, the repository is not a verified publisher on Artifact Hub yet. See docs/RELEASING.md."
 fi
 
 # landing page of https://<owner>.github.io/<repo>/

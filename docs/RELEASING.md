@@ -108,14 +108,14 @@ helm pull bc-helm-charts/business-central --verify --keyring bc-helm-charts.gpg
 1. Sign in at <https://artifacthub.io>, open the Control Panel and choose "Add repository".
 2. Kind "Helm charts", name `bc-helm-charts`, URL `https://scholtz.github.io/bc-helm-charts/helm/`.
 3. After the repository was added, copy its ID from the control panel ("ID" on the card of the repository).
-4. Add it as repository variable `ARTIFACTHUB_REPOSITORY_ID` (Settings > Secrets and variables > Actions > Variables, or `gh variable set ARTIFACTHUB_REPOSITORY_ID --body <ID>`) and run the "Release Charts" workflow manually. It publishes `artifacthub-repo.yml` with the ID.
+4. Put it into `artifacthub-repo.yml` in the root of this repository (`repositoryID: <ID>`) and merge it to `master`. The "Release Charts" workflow publishes the file to the Helm repository. In a fork without that file the repository variable `ARTIFACTHUB_REPOSITORY_ID` is used instead.
 5. With the next processing of the repository by Artifact Hub (takes up to 30 minutes) it is marked as **verified publisher**.
 
 What Artifact Hub shows comes from the chart:
 
 | Shown on Artifact Hub | Source |
 |-----------------------|--------|
-| Verified publisher | `artifacthub-repo.yml` in the Helm repository with the matching `repositoryID` |
+| Verified publisher | `artifacthub-repo.yml` in the Helm repository with the matching `repositoryID` (source: `artifacthub-repo.yml` on `master`) |
 | Signed | the `.prov` file next to the package, and the annotation `artifacthub.io/signKey` |
 | Values schema | `values.schema.json` of the chart |
 | Links to this repository | `home`, `sources` and the annotation `artifacthub.io/links` in `Chart.yaml` |

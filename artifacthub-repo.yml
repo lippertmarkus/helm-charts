@@ -1,0 +1,4 @@
+# Artifact Hub repository metadata, see https://artifacthub.io/docs/topics/repositories/
+# Published by scripts/release.sh to https://scholtz.github.io/bc-helm-charts/helm/artifacthub-repo.yml
+# (and the root of the GitHub Pages site), where Artifact Hub reads it.
+repositoryID: 8e2b5cbf-1800-431b-ae22-5bbe5a19d106
