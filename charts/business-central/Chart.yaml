@@ -35,5 +35,5 @@ annotations:
     - name: Business Central container images
       url: https://github.com/microsoft/nav-docker
   artifacthub.io/changes: |
-    - kind: changed
-      description: The version of the chart now follows the version of Business Central
+    - kind: added
+      description: Artifact Hub repository metadata with the owners of the repository (verified publisher)
